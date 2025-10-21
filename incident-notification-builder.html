@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Incident Notification Builder — Executive Edition v8.5.1</title>
+  <style>
+    :root{
+      --bg: #0b1324;
+      --panel:#111827;
+      --ink:#e5e7eb;
+      --muted:#9ca3af;
+      --accent:#60a5fa;
+      --danger:#f87171;
+      --line:#1f2937;
+      --titlebg:#162036;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; 
+      color:var(--ink);
+      background: radial-gradient(1100px 650px at 80% -20%, #1e293b 0, transparent 70%),
+                  radial-gradient(1100px 650px at 0% 120%, #0b1220 0, transparent 70%),
+                  var(--bg);
+    }
+    header{
+      position:sticky; top:0; z-index:5;
+      padding: 14px 18px;
+      backdrop-filter: blur(10px);
+      background: color-mix(in oklab, var(--bg) 85%, transparent);
+      border-bottom:1px solid var(--line);
+      display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+    }
+    header h1{font-size:18px; margin:0}
+    .pill{display:flex; gap:8px; align-items:center; padding:8px 10px; border:1px solid var(--line); background:var(--panel); border-radius:10px}
+    .chip{
+      background:color-mix(in srgb, var(--accent) 20%, #0b1220);
+      color:#cfe7ff; padding:6px 10px; border-radius:999px;
+      border:1px solid color-mix(in srgb, var(--accent) 40%, #0b1220);
+      font-weight:600; font-size:12px;
+    }
+    .container{ width:clamp(360px, 52vw, 880px); margin:20px auto 120px; padding:0 18px; }
+    .grid{ display:grid; grid-template-columns: repeat(12, 1fr); gap:16px; }
+    .card{
+      grid-column: 1 / -1;
+      background:linear-gradient(180deg, color-mix(in srgb, var(--panel) 92%, #0a0c14 8%), var(--panel));
+      border:1px solid var(--line); border-radius:14px; padding:18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .two{grid-column: span 6} .three{grid-column: span 4} .four{grid-column: span 3} .full{grid-column:1 / -1}
+    .stack{display:grid; gap:10px}
+    label{ display:block; font-weight:600; margin:2px 0 6px 0; }
+    .req::after{content:" *"; color:var(--danger); font-weight:700}
+    input[type="text"], input[type="url"], input[type="date"], input[type="time"], select, textarea, input[type="number"]{
+      width:100%; padding:10px 11px; border-radius:10px; border:1px solid var(--line);
+      background:#0b1220; color:var(--ink); outline: none;
+    }
+    textarea{min-height:90px; resize:vertical}
+    .textarea-tall{min-height:180px}
+    .textarea-small{min-height:44px}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+    .row .grow{flex:1 1 220px; min-width:0}
+    .hint{color:var(--muted); font-size:12px; margin-top:4px}
+    .btn{
+      appearance:none; border:1px solid var(--line); background:linear-gradient(180deg, #0e1a2d, #0b1220);
+      color:var(--ink); padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:600; transition:.15s
+    }
+    .btn:hover{transform:translateY(-1px); border-color:var(--accent)}
+    .btn:disabled{opacity:.5; cursor:not-allowed}
+    .btn.primary{
+      background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, #0b1220), #0b1220);
+      border-color: color-mix(in srgb, var(--accent) 65%, #0b1220); color:white;
+    }
+    .divider{height:1px; background:var(--line); margin:8px 0 16px}
+    .error{ display:none; color:#ffe6e6; background:#3b0d0d; border:1px solid #6b1a1a; padding:8px 10px; border-radius:8px; font-weight:600; margin-bottom:10px; }
+    .error.show{display:block}
+
+    /* Preview styles */
+    .preview-wrap{ border:1px solid var(--line); border-radius:12px; padding:16px; background:linear-gradient(180deg, #0a0f1c, #0f172a); }
+    .kv{ border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#0b1220; }
+    .kv .k{ font-weight:700; color:#e9f2ff; margin-bottom:6px; background:#162036; padding:8px 10px; border-radius:6px; border-left:4px solid var(--accent); }
+    .kv .v{ white-space: pre-wrap; word-break: break-word; padding-left:12px; } /* align content with header text */
+    .pair-grid{ display:grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap:10px; margin-bottom:10px }
+    @media (max-width: 720px){ .pair-grid{ grid-template-columns: 1fr; } }
+
+    footer.actions{
+      position:fixed; bottom:0; left:0; right:0; z-index:10;
+      background: color-mix(in oklab, var(--bg) 85%, transparent);
+      backdrop-filter: blur(10px);
+      border-top:1px solid var(--line);
+      padding:10px 18px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+    }
+    .small{font-size:12px; color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Incident Notification Builder</h1>
+    <div class="row" style="gap:10px">
+      <div class="pill">
+        <label for="noticeType"><strong>Notice</strong></label>
+        <select id="noticeType" aria-label="Initial / Update / Final">
+          <option value="Initial">Initial</option>
+          <option value="Update">Update</option>
+          <option value="Final">Final</option>
+        </select>
+        <span id="tzLabel" class="chip" title="Your local timezone"></span>
+      </div>
+      <div class="pill">
+        <label class="switch">
+          <input id="autoNow" type="checkbox" checked />
+          <span class="track" style="display:inline-block;width:38px;height:22px;background:#0b1220;border:1px solid var(--line);border-radius:999px;position:relative">
+            <span style="width:16px;height:16px;background:#d1e4ff;border-radius:50%;position:absolute;top:2px;left:2px;transition:.2s" id="autoThumb"></span>
+          </span>
+        </label>
+        <div>
+          <div><strong>Use current time</strong></div>
+          <div class="small">auto-updates every minute</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="container grid">
+    <div class="card grid">
+      <div id="errorBox" class="error">Please correct the highlighted fields.</div>
+
+      <div class="four">
+        <div class="stack">
+          <label class="req" for="incidentNumber">Incident Number</label>
+          <input type="text" id="incidentNumber" placeholder="INC1234567" autocomplete="off" />
+          <div class="hint">Format: <code>INC</code> followed by digits. "INC 1234567" and "INC-1234567" are OK too.</div>
+        </div>
+      </div>
+
+      <div class="four">
+        <div class="stack">
+          <label class="req" for="classification">Classification</label>
+          <select id="classification">
+            <option value="">Select…</option>
+            <option>External Vendor</option>
+            <option>External Client</option>
+            <option>Technology Prod</option>
+            <option>Technology Non-Prod</option>
+            <option>Security</option>
+            <option>Network</option>
+            <option value="Other">Other (type below)</option>
+          </select>
+          <input type="text" id="classificationOther" placeholder="Type custom classification…" style="display:none;" />
+        </div>
+      </div>
+
+      <div class="four">
+        <div class="stack">
+          <label for="immediateNeeds">Immediate Needs</label>
+          <textarea id="immediateNeeds" placeholder="None">None</textarea>
+        </div>
+      </div>
+
+      <div class="three">
+        <div class="stack">
+          <label class="req" for="platformOwner">Platform Owner Name</label>
+          <div class="row">
+            <input class="grow" type="text" id="platformOwner" placeholder="Jane Doe" />
+            <button class="btn" id="ownerTBD" type="button">Set TBD</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="three">
+        <div class="stack">
+          <label class="req" for="platformServiceArea">Platform Service Area</label>
+          <select id="platformServiceArea">
+            <option value="">Select…</option>
+            <option>Mobility &amp; Claims Services: Compass</option>
+            <option>Digital Channels</option>
+            <option>Core Payments</option>
+            <option>Data &amp; Analytics</option>
+            <option>Customer Care</option>
+            <option>Infrastructure</option>
+            <option value="Other">Other (type below)</option>
+          </select>
+          <input type="text" id="platformServiceAreaOther" placeholder="Type custom service area…" style="display:none;" />
+        </div>
+      </div>
+
+      <div class="three">
+        <div class="stack">
+          <label for="keySupportTeams">Key Support Teams</label>
+          <textarea id="keySupportTeams" placeholder="Cloud Solution Engineering, Horizon Development"></textarea>
+        </div>
+      </div>
+
+      <div class="three">
+        <div class="stack">
+          <label class="req" for="impactedCount">Number of Agents/Experts/Customers Impacted</label>
+          <input type="text" id="impactedCount" placeholder="e.g., 420 agents (≈12%)" />
+        </div>
+      </div>
+
+      <div class="full">
+        <div class="stack">
+          <label class="req" for="currentStatus">Current Status Brief</label>
+          <textarea id="currentStatus" class="textarea-tall" placeholder="What is the current impact on the business/system/application?"></textarea>
+        </div>
+      </div>
+
+      <div class="full">
+        <div class="stack">
+          <label class="req" for="currentActions">Current Actions Being Taken</label>
+          <textarea id="currentActions" class="textarea-tall" placeholder="What actions are the response team taking to restore service?"></textarea>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Time & Duration -->
+      <div class="card" style="grid-column:1 / -1">
+        <h2>Time &amp; Duration</h2>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px">
+
+          <!-- P1/P2 -->
+          <div class="stack">
+            <label class="req">P1/P2 Marked At</label>
+            <select id="p1Quick" aria-label="Quick select for P1 time">
+              <option value="custom">Pick date &amp; time…</option>
+              <option value="0">Now</option>
+              <option value="15">15 minutes ago</option>
+              <option value="30">30 minutes ago</option>
+              <option value="60">1 hour ago</option>
+              <option value="120">2 hours ago</option>
+              <option value="180">3 hours ago</option>
+              <option value="360">6 hours ago</option>
+            </select>
+            <div class="row">
+              <input class="grow" type="date" id="p1Date" aria-label="P1 date" />
+              <input class="grow" type="time" id="p1Clock" step="60" aria-label="P1 time" />
+            </div>
+          </div>
+
+          <!-- Impact Start -->
+          <div class="stack">
+            <label class="req">Service Impact Start</label>
+            <select id="impactQuick" aria-label="Quick select for impact start">
+              <option value="custom">Pick date &amp; time…</option>
+              <option value="0">Now</option>
+              <option value="15">15 minutes ago</option>
+              <option value="30">30 minutes ago</option>
+              <option value="60">1 hour ago</option>
+              <option value="120">2 hours ago</option>
+              <option value="180">3 hours ago</option>
+              <option value="360">6 hours ago</option>
+            </select>
+            <div class="row">
+              <input class="grow" type="date" id="impactDate" aria-label="Impact start date" />
+              <input class="grow" type="time" id="impactClock" step="60" aria-label="Impact start time" />
+            </div>
+          </div>
+
+          <!-- Notify -->
+          <div class="stack">
+            <label>Notification Time</label>
+            <div class="row">
+              <input class="grow" type="date" id="notifyDate" aria-label="Notification date" />
+              <input class="grow" type="time" id="notifyClock" step="60" aria-label="Notification time" />
+            </div>
+            <div class="hint">If "Use current time" is on, these are ignored.</div>
+          </div>
+
+          <!-- Service Restoration Time (optional) -->
+          <div class="stack">
+            <label>Service Restoration Time (optional)</label>
+            <select id="restoreQuick" aria-label="Quick select for restoration time">
+              <option value="custom">Pick date &amp; time…</option>
+              <option value="0">Now</option>
+              <option value="15">15 minutes ago</option>
+              <option value="30">30 minutes ago</option>
+              <option value="60">1 hour ago</option>
+              <option value="120">2 hours ago</option>
+              <option value="180">3 hours ago</option>
+              <option value="360">6 hours ago</option>
+            </select>
+            <div class="row">
+              <input class="grow" type="date" id="restoreDate" aria-label="Restoration date" />
+              <input class="grow" type="time" id="restoreClock" step="60" aria-label="Restoration time" />
+              <button class="btn" id="restoreClear" type="button" title="Set to TBD">Clear (TBD)</button>
+            </div>
+            <div class="hint">If left blank (TBD), durations use Notification Time/current time.</div>
+          </div>
+
+          <!-- Critical duration -->
+          <div class="stack">
+            <label>Critical Incident Duration (auto)</label>
+            <div class="row">
+              <input class="grow" type="text" id="critDuration" readonly />
+              <button class="btn" type="button" id="critOverrideBtn">Override</button>
+            </div>
+            <div class="row" id="critOverrideRow" style="display:none">
+              <input type="number" id="critHours" min="0" placeholder="Hours" />
+              <input type="number" id="critMins" min="0" max="59" placeholder="Minutes" />
+              <button class="btn" type="button" id="critApply">Apply</button>
+              <button class="btn" type="button" id="critReset">Reset to Auto</button>
+            </div>
+            <div class="hint">Between P1/P2 marked time and end time (Restoration or Notification).</div>
+          </div>
+
+          <!-- Impact duration -->
+          <div class="stack">
+            <label>Service Impact Duration (auto)</label>
+            <div class="row">
+              <input class="grow" type="text" id="impactDuration" readonly />
+              <button class="btn" type="button" id="impactOverrideBtn">Override</button>
+            </div>
+            <div class="row" id="impactOverrideRow" style="display:none">
+              <input type="number" id="impactHours" min="0" placeholder="Hours" />
+              <input type="number" id="impactMins" min="0" max="59" placeholder="Minutes" />
+              <button class="btn" type="button" id="impactApply">Apply</button>
+              <button class="btn" type="button" id="impactReset">Reset to Auto</button>
+            </div>
+            <div class="hint">Duration of actual impact to Platform Services.</div>
+          </div>
+
+          <!-- ETR -->
+          <div class="stack">
+            <label for="etr">Estimated Time to Repair/Restore (ETR)</label>
+            <div class="row">
+              <input class="grow" type="text" id="etr" placeholder="TBD" value="TBD" />
+              <button class="btn" id="etrTBD" type="button">Set TBD</button>
+            </div>
+          </div>
+
+          <!-- Bridge -->
+          <div class="stack">
+            <label for="bridgeInfo">Bridge Information</label>
+            <textarea id="bridgeInfo" class="textarea-small" placeholder="ATOC bridge, dial-in, etc."></textarea>
+          </div>
+
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="recalcBtn" type="button">Recalculate Now</button>
+          <span class="small">Durations auto‑recalculate on changes.</span>
+        </div>
+      </div>
+
+      <!-- Preview & Share -->
+      <div class="card" style="grid-column:1 / -1">
+        <h2>Preview &amp; Share</h2>
+        <div class="row">
+          <button class="btn primary" id="generateBtn" type="button">Generate Preview</button>
+          <button class="btn right" id="copyHtmlBtn" type="button" disabled>Copy HTML</button>
+          <button class="btn" id="copyTextBtn" type="button" disabled>Copy Plain Text</button>
+          <button class="btn" id="downloadEmlBtn" type="button" disabled>Download .EML</button>
+          <button class="btn" id="downloadHtmlBtn" type="button" disabled>Download HTML</button>
+        </div>
+        <div class="divider"></div>
+        <div id="previewWrap" class="preview-wrap" aria-live="polite"></div>
+        <div class="small" style="margin-top:10px">
+          Tip: Paste the copied HTML into Outlook using <em>Keep Source Formatting (HTML)</em>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="actions">
+    <button class="btn" id="saveDraftBtn" type="button">Save Draft</button>
+    <button class="btn" id="loadDraftBtn" type="button">Load Draft</button>
+    <button class="btn" id="clearBtn" type="button">Clear</button>
+    <span class="small" id="autosaveMsg"></span>
+  </footer>
+
+  <script>
+    // ---------- Utilities ----------
+    var $ = function(sel){ return document.querySelector(sel); };
+    var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    $('#tzLabel').textContent = tz ? tz : 'Local Time';
+    $('#tzLabel').title = 'Browser timezone: ' + tz;
+    var autoThumb = $('#autoThumb');
+    var autoNow = $('#autoNow');
+    function syncThumb(){ autoThumb.style.left = autoNow.checked ? '20px' : '2px'; }
+    autoNow.addEventListener('change', syncThumb); syncThumb();
+
+    function minutesBetween(a, b){ if(!a||!b) return 0; return Math.max(0, Math.floor((b - a) / 60000)); }
+    function formatHM(totalMinutes){
+      var h = Math.floor(totalMinutes / 60), m = totalMinutes % 60;
+      if (h === 0) return m + " minutes";
+      if (m === 0) return h + " hours";
+      return h + " hours " + m + " minutes";
+    }
+    function toDateValue(d){ var p=function(n){return String(n).padStart(2,'0')}; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+    function toTimeValue(d){ var p=function(n){return String(n).padStart(2,'0')}; return p(d.getHours())+":"+p(d.getMinutes()); }
+    function combineLocal(dateStr, timeStr){
+      if(!dateStr) return null;
+      var parts = dateStr.split('-'); var y=+parts[0], m=+parts[1], d=+parts[2];
+      var t = (timeStr||'00:00').split(':'), hh=+t[0], mm=+t[1];
+      return new Date(y,(m||1)-1,d||1,hh||0,mm||0,0,0);
+    }
+    function fmtDate(d){
+      try{
+        return new Intl.DateTimeFormat(undefined, {
+          year:'numeric', month:'2-digit', day:'2-digit',
+          hour:'2-digit', minute:'2-digit', hour12:false,
+          timeZoneName:'short'
+        }).format(d);
+      }catch(e){ return d.toLocaleString(); }
+    }
+    function escapeHtml(s){ return (s || '').replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+
+    // Robust URL detection for bridge link
+    function findFirstUrlParts(text){
+      var raw = String(text||'');
+      var m = raw.match(/https?:\/\/[^\s<>"'\)\]]+/i);
+      if(!m) return null;
+      var urlRaw = m[0].replace(/[.,;:)\]]+$/, '');
+      var href = urlRaw.replace(/["<>]/g, '');
+      var escapedInHtml = href.replace(/&/g,'&amp;');
+      return { href: href, escapedInHtml: escapedInHtml };
+    }
+
+    // ---------- Elements ----------
+    var fields = {
+      noticeType: $('#noticeType'),
+      autoNow: $('#autoNow'),
+      incidentNumber: $('#incidentNumber'),
+      classification: $('#classification'),
+      classificationOther: $('#classificationOther'),
+      immediateNeeds: $('#immediateNeeds'),
+      platformOwner: $('#platformOwner'),
+      ownerTBD: $('#ownerTBD'),
+      platformServiceArea: $('#platformServiceArea'),
+      platformServiceAreaOther: $('#platformServiceAreaOther'),
+      keySupportTeams: $('#keySupportTeams'),
+      impactedCount: $('#impactedCount'),
+      currentStatus: $('#currentStatus'),
+      currentActions: $('#currentActions'),
+      p1Quick: $('#p1Quick'),
+      p1Date: $('#p1Date'),
+      p1Clock: $('#p1Clock'),
+      impactQuick: $('#impactQuick'),
+      impactDate: $('#impactDate'),
+      impactClock: $('#impactClock'),
+      notifyDate: $('#notifyDate'),
+      notifyClock: $('#notifyClock'),
+      restoreQuick: $('#restoreQuick'),
+      restoreDate: $('#restoreDate'),
+      restoreClock: $('#restoreClock'),
+      restoreClear: $('#restoreClear'),
+      critDuration: $('#critDuration'),
+      impactDuration: $('#impactDuration'),
+      critOverrideBtn: $('#critOverrideBtn'),
+      critOverrideRow: $('#critOverrideRow'),
+      critHours: $('#critHours'),
+      critMins: $('#critMins'),
+      critApply: $('#critApply'),
+      critReset: $('#critReset'),
+      impactOverrideBtn: $('#impactOverrideBtn'),
+      impactOverrideRow: $('#impactOverrideRow'),
+      impactHours: $('#impactHours'),
+      impactMins: $('#impactMins'),
+      impactApply: $('#impactApply'),
+      impactReset: $('#impactReset'),
+      etr: $('#etr'),
+      etrTBD: $('#etrTBD'),
+      bridgeInfo: $('#bridgeInfo'),
+      recalcBtn: $('#recalcBtn'),
+      generateBtn: $('#generateBtn'),
+      copyHtmlBtn: $('#copyHtmlBtn'),
+      copyTextBtn: $('#copyTextBtn'),
+      downloadEmlBtn: $('#downloadEmlBtn'),
+      downloadHtmlBtn: $('#downloadHtmlBtn'),
+      errorBox: $('#errorBox'),
+      previewWrap: $('#previewWrap'),
+      saveDraftBtn: $('#saveDraftBtn'),
+      loadDraftBtn: $('#loadDraftBtn'),
+      clearBtn: $('#clearBtn'),
+      autosaveMsg: $('#autosaveMsg')
+    };
+
+    // ---------- Toggles & helpers ----------
+    function toggleOther(selEl, otherEl){
+      var show = selEl.value === 'Other';
+      otherEl.style.display = show ? 'block' : 'none';
+      if (show) otherEl.focus();
+    }
+    fields.classification.addEventListener('change', function(){ toggleOther(fields.classification, fields.classificationOther); });
+    fields.platformServiceArea.addEventListener('change', function(){ toggleOther(fields.platformServiceArea, fields.platformServiceAreaOther); });
+
+    fields.ownerTBD.addEventListener('click', function(){ fields.platformOwner.value = 'TBD'; fields.platformOwner.focus(); });
+    fields.etrTBD.addEventListener('click', function(){ fields.etr.value = 'TBD'; fields.etr.focus(); });
+
+    function applyQuick(selectEl, dateEl, timeEl){
+      if (selectEl.value === 'custom') return;
+      var minsAgo = parseInt(selectEl.value, 10);
+      var t = new Date(Date.now() - minsAgo * 60000);
+      dateEl.value = toDateValue(t);
+      timeEl.value = toTimeValue(t);
+      computeDurations();
+    }
+    fields.p1Quick.addEventListener('change', function(){ applyQuick(fields.p1Quick, fields.p1Date, fields.p1Clock); });
+    fields.impactQuick.addEventListener('change', function(){ applyQuick(fields.impactQuick, fields.impactDate, fields.impactClock); });
+    fields.restoreQuick.addEventListener('change', function(){ applyQuick(fields.restoreQuick, fields.restoreDate, fields.restoreClock); });
+
+    // Initialize times to now
+    var now = new Date();
+    fields.p1Date.value = toDateValue(now); fields.p1Clock.value = toTimeValue(now);
+    fields.impactDate.value = toDateValue(now); fields.impactClock.value = toTimeValue(now);
+    fields.notifyDate.value = toDateValue(now); fields.notifyClock.value = toTimeValue(now);
+
+    var critOverride = null;
+    var impactOverride = null;
+
+    function getNotifyTime(){
+      if (fields.autoNow.checked){
+        return new Date();
+      } else {
+        var d = fields.notifyDate.value, t = fields.notifyClock.value;
+        return combineLocal(d,t) || new Date();
+      }
+    }
+    function getEndTime(){
+      var rd = fields.restoreDate.value, rt = fields.restoreClock.value;
+      if (rd && rt){ return combineLocal(rd, rt); }
+      return getNotifyTime();
+    }
+
+    function computeDurations(){
+      var p1 = combineLocal(fields.p1Date.value, fields.p1Clock.value);
+      var imp = combineLocal(fields.impactDate.value, fields.impactClock.value);
+      var end = getEndTime();
+      if (p1 && critOverride === null) fields.critDuration.value = formatHM(minutesBetween(p1, end));
+      if (imp && impactOverride === null) fields.impactDuration.value = formatHM(minutesBetween(imp, end));
+    }
+
+    var autoTimer = null;
+    function manageAuto(){
+      if (fields.autoNow.checked){
+        if (!autoTimer) autoTimer = setInterval(computeDurations, 60000);
+      } else {
+        if (autoTimer){ clearInterval(autoTimer); autoTimer = null; }
+      }
+      computeDurations();
+    }
+    fields.autoNow.addEventListener('change', manageAuto); manageAuto();
+    ['input','change'].forEach(function(ev){
+      fields.p1Date.addEventListener(ev, computeDurations);
+      fields.p1Clock.addEventListener(ev, computeDurations);
+      fields.impactDate.addEventListener(ev, computeDurations);
+      fields.impactClock.addEventListener(ev, computeDurations);
+      fields.notifyDate.addEventListener(ev, computeDurations);
+      fields.notifyClock.addEventListener(ev, computeDurations);
+      fields.restoreDate.addEventListener(ev, computeDurations);
+      fields.restoreClock.addEventListener(ev, computeDurations);
+    });
+    fields.restoreClear.addEventListener('click', function(){
+      fields.restoreDate.value = '';
+      fields.restoreClock.value = '';
+      fields.restoreQuick.value = 'custom';
+      computeDurations();
+    });
+    fields.recalcBtn.addEventListener('click', computeDurations);
+
+    // Overrides
+    fields.critOverrideBtn.addEventListener('click', function(){
+      fields.critOverrideRow.style.display = fields.critOverrideRow.style.display === 'none' ? 'flex' : 'none';
+    });
+    fields.critApply.addEventListener('click', function(){
+      var h = parseInt(fields.critHours.value||'0',10);
+      var m = parseInt(fields.critMins.value||'0',10);
+      var total = (isNaN(h)?0:h)*60 + (isNaN(m)?0:m);
+      fields.critDuration.value = formatHM(total);
+      critOverride = total;
+    });
+    fields.critReset.addEventListener('click', function(){
+      critOverride = null; computeDurations();
+    });
+
+    fields.impactOverrideBtn.addEventListener('click', function(){
+      fields.impactOverrideRow.style.display = fields.impactOverrideRow.style.display === 'none' ? 'flex' : 'none';
+    });
+    fields.impactApply.addEventListener('click', function(){
+      var h = parseInt(fields.impactHours.value||'0',10);
+      var m = parseInt(fields.impactMins.value||'0',10);
+      var total = (isNaN(h)?0:h)*60 + (isNaN(m)?0:m);
+      fields.impactDuration.value = formatHM(total);
+      impactOverride = total;
+    });
+    fields.impactReset.addEventListener('click', function(){
+      impactOverride = null; computeDurations();
+    });
+
+    // ---------- Validation ----------
+    function mark(el, isError){
+      if (!el) return;
+      el.style.borderColor = isError ? 'var(--danger)' : 'var(--line)';
+      el.style.boxShadow = isError ? '0 0 0 3px rgba(248,113,113,.15)' : 'none';
+    }
+    function validate(){
+      var ok = true;
+      var req = ['incidentNumber','classification','platformOwner','platformServiceArea','impactedCount','currentStatus','currentActions','p1Date','p1Clock','impactDate','impactClock'];
+      for (var i=0;i<req.length;i++){ var id=req[i]; var el=fields[id]; if(el && el.value!=null && el.value.trim){ el.value = el.value.trim(); } }
+      if (!/^INC[-\s]?\d+$/i.test(fields.incidentNumber.value||'')){ ok=false; mark(fields.incidentNumber,true); } else { mark(fields.incidentNumber,false); }
+      var cls = fields.classification.value==='Other' ? (fields.classificationOther.value||'').trim() : fields.classification.value;
+      if (!cls){ ok=false; mark(fields.classification,true); } else { mark(fields.classification,false); }
+      if (!fields.platformOwner.value){ ok=false; mark(fields.platformOwner,true); } else { mark(fields.platformOwner,false); }
+      var psa = fields.platformServiceArea.value==='Other' ? (fields.platformServiceAreaOther.value||'').trim() : fields.platformServiceArea.value;
+      if (!psa){ ok=false; mark(fields.platformServiceArea,true); } else { mark(fields.platformServiceArea,false); }
+      if (!fields.impactedCount.value){ ok=false; mark(fields.impactedCount,true); } else { mark(fields.impactedCount,false); }
+      if (!fields.currentStatus.value){ ok=false; mark(fields.currentStatus,true); } else { mark(fields.currentStatus,false); }
+      if (!fields.currentActions.value){ ok=false; mark(fields.currentActions,true); } else { mark(fields.currentActions,false); }
+      if (!fields.p1Date.value || !fields.p1Clock.value){ ok=false; mark(fields.p1Date,true); mark(fields.p1Clock,true); } else { mark(fields.p1Date,false); mark(fields.p1Clock,false); }
+      if (!fields.impactDate.value || !fields.impactClock.value){ ok=false; mark(fields.impactDate,true); mark(fields.impactClock,true); } else { mark(fields.impactDate,false); mark(fields.impactClock,false); }
+      fields.errorBox.classList.toggle('show', !ok);
+      return ok;
+    }
+
+    // ---------- Compile values ----------
+    function compileValues(){
+      var classification = fields.classification.value==='Other' ? (fields.classificationOther.value||'').trim() : fields.classification.value;
+      var platformServiceArea = fields.platformServiceArea.value==='Other' ? (fields.platformServiceAreaOther.value||'').trim() : fields.platformServiceArea.value;
+
+      var incidentNum = (fields.incidentNumber.value||'').trim().toUpperCase().replace(/[\s-]+/g,'');
+      var defaultSN = 'https://asurion.service-now.com/nav_to.do?uri=%2Fincident.do%3Fsysparm_query%3Dnumber%3D';
+      var incidentLink = defaultSN + encodeURIComponent(incidentNum);
+      var incidentDisplay = '<a href="'+incidentLink+'" target="_blank" rel="noopener">'+incidentNum+'</a>';
+
+      var p1 = combineLocal(fields.p1Date.value, fields.p1Clock.value);
+      var impact = combineLocal(fields.impactDate.value, fields.impactClock.value);
+      var notify = getNotifyTime();
+      var end = getEndTime();
+      var critMins = (critOverride!==null) ? critOverride : minutesBetween(p1, end);
+      var impactMins = (impactOverride!==null) ? impactOverride : minutesBetween(impact, end);
+
+      return {
+        noticeType: fields.noticeType.value,
+        incidentDisplay: incidentDisplay, incidentNum: incidentNum, incidentLink: incidentLink,
+        classification: classification,
+        immediateNeeds: fields.immediateNeeds.value || 'None',
+        platformOwner: fields.platformOwner.value || 'TBD',
+        platformServiceArea: platformServiceArea,
+        keySupportTeams: fields.keySupportTeams.value || '',
+        impactedCount: fields.impactedCount.value,
+        currentStatus: fields.currentStatus.value,
+        currentActions: fields.currentActions.value,
+        critDuration: formatHM(critMins),
+        impactDuration: formatHM(impactMins),
+        etr: fields.etr.value || 'TBD',
+        bridgeInfo: fields.bridgeInfo.value || '',
+        times: { p1:p1, impact:impact, notify:notify, end:end }
+      };
+    }
+
+    // ---------- Render Preview ----------
+    function badgeFor(type){
+      var cls = type === 'Initial' ? 'initial' : (type === 'Final' ? 'final' : 'update');
+      return '<span class="chip" style="background:#0b3a6a;border-color:#0b3a6a">'+type+'</span>';
+    }
+
+    function renderPreview(v){
+      var pair1 = [
+        ['Incident Number', v.incidentDisplay],
+        ['Classification', escapeHtml(v.classification)]
+      ];
+      var pair2 = [
+        ['Platform Owner Name', escapeHtml(v.platformOwner)],
+        ['Platform Service Area', escapeHtml(v.platformServiceArea)]
+      ];
+
+      function bridgePreviewHtml(text){
+        var raw = String(text||'');
+        var parts = findFirstUrlParts(raw);
+        var safe = escapeHtml(raw);
+        if (parts){
+          var idx = safe.indexOf(parts.escapedInHtml);
+          if (idx >= 0){
+            safe = safe.slice(0, idx) + '<a href="'+parts.href+'" target="_blank" rel="noopener">ATOC Bridge</a>' + safe.slice(idx + parts.escapedInHtml.length);
+          } else {
+            safe += (safe ? '<br>' : '') + '<a href="'+parts.href+'" target="_blank" rel="noopener">ATOC Bridge</a>';
+          }
+        }
+        return safe;
+      }
+
+      var rest = [
+        ['Immediate Needs', escapeHtml(v.immediateNeeds)],
+        ['Key Support Teams', escapeHtml(v.keySupportTeams)],
+        ['Number of Agent/Experts/Customers Impacted', escapeHtml(v.impactedCount)],
+        ['Current Status Brief', escapeHtml(v.currentStatus)],
+        ['Current Actions Being Taken', escapeHtml(v.currentActions)],
+        ['Critical Incident Duration', escapeHtml(v.critDuration)+'\n('+fmtDate(v.times.p1)+' → '+fmtDate(v.times.end)+')'],
+        ['Service Impact Duration', escapeHtml(v.impactDuration)+'\n('+fmtDate(v.times.impact)+' → '+fmtDate(v.times.end)+')'],
+        ['Estimated Time to Repair/Restore', escapeHtml(v.etr)],
+        ['Bridge Information', bridgePreviewHtml(v.bridgeInfo)]
+      ];
+
+      function toKv(entry){
+        var k=entry[0], val=entry[1];
+        return '<div class="kv"><div class="k">'+k+'</div><div class="v">'+(val||'')+'</div></div>';
+      }
+
+      var html = ''
+        + '<div class="row" style="margin-bottom:10px; gap:8px; align-items:center">'
+        +   badgeFor(v.noticeType)
+        +   '<div class="chip">Generated: '+fmtDate(v.times.end)+'</div>'
+        + '</div>'
+        + '<div class="pair-grid">'+ pair1.map(toKv).join('') +'</div>'
+        + '<div class="pair-grid">'+ pair2.map(toKv).join('') +'</div>'
+        + '<div class="stacked">'+ rest.map(toKv).join('') +'</div>';
+      fields.previewWrap.innerHTML = html;
+    }
+
+    // ---------- Share helpers ----------
+    function generatePlainText(v){
+      var lines = [];
+      lines.push('['+v.noticeType+'] '+v.incidentNum);
+      lines.push('Generated: '+fmtDate(v.times.end));
+      lines.push('');
+      lines.push('Incident Number:\\n'+v.incidentNum+' ('+v.incidentLink+')');
+      lines.push('Classification:\\n'+v.classification);
+      lines.push('Immediate Needs:\\n'+v.immediateNeeds);
+      lines.push('Platform Owner Name:\\n'+v.platformOwner);
+      lines.push('Platform Service Area:\\n'+v.platformServiceArea);
+      lines.push('Key Support Teams:\\n'+v.keySupportTeams);
+      lines.push('Number of Agent/Experts/Customers Impacted:\\n'+v.impactedCount);
+      lines.push('Current Status Brief:\\n'+v.currentStatus);
+      lines.push('Current Actions Being Taken:\\n'+v.currentActions);
+      lines.push('Critical Incident Duration:\\n'+v.critDuration+'\\n('+fmtDate(v.times.p1)+' → '+fmtDate(v.times.end)+')');
+      lines.push('Service Impact Duration:\\n'+v.impactDuration+'\\n('+fmtDate(v.times.impact)+' → '+fmtDate(v.times.end)+')');
+      lines.push('Estimated Time to Repair/Restore:\\n'+v.etr);
+      var pp = findFirstUrlParts(v.bridgeInfo);
+      lines.push('Bridge Information:\\n'+v.bridgeInfo + (pp? '\\nATOC Bridge: '+pp.href : ''));
+      lines.push('');
+      lines.push('**This notification is intended for a specific and limited distribution and may contain information not intended for general consumption. Due to the fluid and candid nature of its content, do not forward or share this information without explicit permission from April Lipscomb.**');
+      return lines.join('\\n\\n');
+    }
+
+    async function copyHtml(html){
+      try{
+        if (navigator.clipboard && window.ClipboardItem){
+          var blob = new Blob([html], {type: 'text/html'});
+          var item = new ClipboardItem({'text/html': blob});
+          await navigator.clipboard.write([item]);
+          toast('HTML copied to clipboard.');
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = html; document.body.appendChild(ta);
+          ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+          toast('HTML markup copied.');
+        }
+      }catch(e){ alert('Copy failed: ' + e); }
+    }
+    async function copyText(text){
+      try{ await navigator.clipboard.writeText(text); toast('Plain text copied.'); }
+      catch(e){ alert('Copy failed: ' + e); }
+    }
+    function createEmailSubject(v){ return '['+v.noticeType+'] '+v.incidentNum+' - Incident Notification'; }
+
+    // -------- Executive-themed Outlook HTML (pt sizing + disclaimer) --------
+    function buildHtmlEmail(v){
+      var palette = {
+        pageBg: '#f4f6fa',
+        cardBg: '#ffffff',
+        text: '#1a1a1a',
+        muted: '#444444',
+        titleBg: '#6300A9',
+        titleText: '#FFFFFF',
+        accent: '#1D0138',
+        border: '#032E6A',
+        link: '#003087'
+      };
+
+      function card(k, val){
+        var header = ''
+          + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="'+palette.titleBg+'" style="background:'+palette.titleBg+';border-top-left-radius:8px;border-top-right-radius:8px;margin:0;padding:0;border-collapse:separate">'
+          +   '<tr><td style="font-weight:700;font-size:12pt;line-height:14pt;color:'+palette.titleText+';padding:6px 8px;border-left:4px solid '+palette.accent+'">'+k+'</td></tr>'
+          + '</table>';
+
+        return ''
+          + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:separate;margin:0 0 4px 0"><tr><td style="padding:0">'
+          +   '<div style="border:1px solid '+palette.border+';border-radius:8px;background:'+palette.cardBg+';color:'+palette.text+'">'
+          +      header
+          +      '<div style="white-space:pre-wrap;word-break:break-word;padding:8px 10px 10px 12px;color:'+palette.text+';font-size:11pt;line-height:1.4">'+(val||'')+'</div>'
+          +   '</div>'
+          + '</td></tr></table>';
+      }
+
+      function pairRow(left, right){
+        return '<tr>'
+             +   '<td style="vertical-align:top;padding:3px 4px">'+left+'</td>'
+             +   '<td style="vertical-align:top;padding:3px 4px">'+right+'</td>'
+             + '</tr>';
+      }
+
+      function bridgeEmailHtml(text){
+        var raw = String(text||'');
+        var parts = findFirstUrlParts(raw);
+        var safe = escapeHtml(raw);
+        if (parts){
+          var idx = safe.indexOf(parts.escapedInHtml);
+          if (idx >= 0){
+            safe = safe.slice(0, idx) + '<a href="'+parts.href+'" style="color:'+palette.link+';text-decoration:underline;">ATOC Bridge</a>' + safe.slice(idx + parts.escapedInHtml.length);
+          } else {
+            safe += (safe ? '<br>' : '') + '<a href="'+parts.href+'" style="color:'+palette.link+';text-decoration:underline;">ATOC Bridge</a>';
+          }
+        }
+        return safe;
+      }
+
+      var pairTable = ''
+        + '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin-bottom:6px">'
+        +   pairRow(card('Incident Number', v.incidentDisplay), card('Classification', escapeHtml(v.classification)))
+        +   pairRow(card('Platform Owner Name', escapeHtml(v.platformOwner)), card('Platform Service Area', escapeHtml(v.platformServiceArea)))
+        + '</table>';
+
+      var restItems = [
+        ['Immediate Needs', escapeHtml(v.immediateNeeds)],
+        ['Key Support Teams', escapeHtml(v.keySupportTeams)],
+        ['Number of Agent/Experts/Customers Impacted', escapeHtml(v.impactedCount)],
+        ['Current Status Brief', escapeHtml(v.currentStatus)],
+        ['Current Actions Being Taken', escapeHtml(v.currentActions)],
+        ['Critical Incident Duration', escapeHtml(v.critDuration)+'<br><span style="color:'+palette.muted+';font-size:10pt">'+fmtDate(v.times.p1)+' → '+fmtDate(v.times.end)+'</span>'],
+        ['Service Impact Duration', escapeHtml(v.impactDuration)+'<br><span style="color:'+palette.muted+';font-size:10pt">'+fmtDate(v.times.impact)+' → '+fmtDate(v.times.end)+'</span>'],
+        ['Estimated Time to Repair/Restore', escapeHtml(v.etr)],
+        ['Bridge Information', bridgeEmailHtml(v.bridgeInfo)]
+      ].map(function(kv){ return card(kv[0], kv[1]); }).join('');
+
+      var disclaimer = '<div style="margin-top:12px;padding:8px 10px;border:1px solid '+palette.border+';background:#ffffff;color:'+palette.text+';font-size:10pt;line-height:1.4;border-radius:6px">'
+                     + '<strong>This notification is intended for a specific and limited distribution and may contain information not intended for general consumption. Due to the fluid and candid nature of its content, do not forward or share this information without explicit permission from April Lipscomb.</strong>'
+                     + '</div>';
+
+      return ''
+        + '<!doctype html><html><head><meta charset="utf-8"></head>'
+        + '<body style="font-family: Segoe UI,Roboto,Arial,sans-serif; font-size:11pt; line-height:1.45; color:'+palette.text+'; background:'+palette.pageBg+'; margin:0; padding:12px;">'
+        +   '<div style="max-width:720px;margin:0 auto">'
+        +     '<div style="font-weight:bold;font-size:12pt;margin-bottom:6px;color:'+palette.titleBg+'">'+createEmailSubject(v)+'</div>'
+        +     '<div style="font-size:10pt;color:'+palette.muted+';margin-bottom:10px">Generated: '+fmtDate(v.times.end)+'</div>'
+        +     pairTable
+        +     restItems
+        +     disclaimer
+        +   '</div>'
+        + '</body></html>';
+    }
+    // -------- end executive-themed email builder --------
+
+    function download(filename, mime, content){
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], {type: mime}));
+      a.download = filename; a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    }
+
+    function toQuotedPrintable(str){
+      var enc = [];
+      for (var i=0;i<str.length;i++){
+        var ch = str.charCodeAt(i);
+        if ((ch >= 33 && ch <= 60) || (ch >= 62 && ch <= 126) || ch===9 || ch===32 || ch===10 || ch===13){
+          enc.push(str[i]);
+        } else {
+          enc.push('='+ch.toString(16).toUpperCase().padStart(2,'0'));
+        }
+      }
+      return enc.join('');
+    }
+    function buildEml(v, html){
+      var boundary = '----=_Part_'+Math.random().toString(36).slice(2);
+      var headers = [
+        'Subject: '+createEmailSubject(v),
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/alternative; boundary="'+boundary+'"'
+      ].join('\r\n');
+      var text = generatePlainText(v);
+      var body = [
+        'This is a multi-part message in MIME format.',
+        '--'+boundary,
+        'Content-Type: text/plain; charset="UTF-8"',
+        'Content-Transfer-Encoding: quoted-printable',
+        '',
+        toQuotedPrintable(text),
+        '',
+        '--'+boundary,
+        'Content-Type: text/html; charset="UTF-8"',
+        'Content-Transfer-Encoding: quoted-printable',
+        '',
+        toQuotedPrintable(html),
+        '',
+        '--'+boundary+'--',''
+      ].join('\r\n');
+      return headers + '\r\n\r\n' + body;
+    }
+
+    function toast(msg){
+      fields.autosaveMsg.textContent = msg;
+      setTimeout(function(){ if(fields.autosaveMsg.textContent === msg){ fields.autosaveMsg.textContent=''; } }, 4000);
+    }
+
+    // ---------- Generate & Share ----------
+    fields.generateBtn.addEventListener('click', function(){
+      if (!validate()) return;
+      var v = compileValues();
+      renderPreview(v);
+      fields.copyHtmlBtn.disabled = false;
+      fields.copyTextBtn.disabled = false;
+      fields.downloadEmlBtn.disabled = false;
+      fields.downloadHtmlBtn.disabled = false;
+
+      var htmlEmail = buildHtmlEmail(v);
+      var plain = generatePlainText(v);
+
+      fields.copyHtmlBtn.onclick = function(){ copyHtml(htmlEmail); };
+      fields.copyTextBtn.onclick = function(){ copyText(plain); };
+      fields.downloadHtmlBtn.onclick = function(){ download(v.incidentNum+'-'+v.noticeType+'-Executive.html', 'text/html', htmlEmail); };
+      fields.downloadEmlBtn.onclick = function(){ var eml = buildEml(v, htmlEmail); download(v.incidentNum+'-'+v.noticeType+'-Executive.eml','message/rfc822', eml); };
+    });
+
+    // ---------- Drafts ----------
+    var saveKeys = ['noticeType','incidentNumber','classification','classificationOther','immediateNeeds','platformOwner','platformServiceArea','platformServiceAreaOther','keySupportTeams','impactedCount','currentStatus','currentActions','p1Date','p1Clock','impactDate','impactClock','notifyDate','notifyClock','restoreDate','restoreClock','etr','bridgeInfo'];
+    function saveDraft(){
+      var obj={}, i;
+      for(i=0;i<saveKeys.length;i++){ var k=saveKeys[i]; obj[k] = fields[k] ? fields[k].value || '' : ''; }
+      obj.autoNow = fields.autoNow.checked ? 1 : 0;
+      try{ localStorage.setItem('incident-builder-draft', JSON.stringify(obj)); toast('Draft saved locally.'); }catch(e){ alert('Save failed: '+e); }
+    }
+    function loadDraft(){
+      var raw = localStorage.getItem('incident-builder-draft');
+      if (!raw){ toast('No draft found.'); return; }
+      try{
+        var obj = JSON.parse(raw);
+        for (var i=0;i<saveKeys.length;i++){ var k=saveKeys[i]; if (obj.hasOwnProperty(k) && fields[k]) fields[k].value = obj[k]; }
+        fields.autoNow.checked = !!obj.autoNow;
+        toggleOther(fields.classification, fields.classificationOther);
+        toggleOther(fields.platformServiceArea, fields.platformServiceAreaOther);
+        manageAuto(); computeDurations(); toast('Draft loaded.');
+      }catch(e){ alert('Load failed: '+e); }
+    }
+    function clearAll(){
+      for (var i=0;i<saveKeys.length;i++){ var k=saveKeys[i]; if(fields[k]) fields[k].value=''; }
+      fields.immediateNeeds.value = 'None'; fields.etr.value='TBD'; fields.autoNow.checked = true;
+      fields.classification.value=''; fields.platformServiceArea.value='';
+      toggleOther(fields.classification, fields.classificationOther);
+      toggleOther(fields.platformServiceArea, fields.platformServiceAreaOther);
+      manageAuto(); computeDurations(); fields.previewWrap.innerHTML='';
+      fields.copyHtmlBtn.disabled = fields.copyTextBtn.disabled = fields.downloadEmlBtn.disabled = fields.downloadHtmlBtn.disabled = true;
+      toast('Cleared.');
+    }
+    fields.saveDraftBtn.addEventListener('click', saveDraft);
+    fields.loadDraftBtn.addEventListener('click', loadDraft);
+    fields.clearBtn.addEventListener('click', clearAll);
+
+    // Initial compute once fields are set
+    computeDurations();
+  </script>
+</body>
+</html>
